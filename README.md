@@ -38,6 +38,12 @@ Stack: Vite, React, TypeScript, Dexie (IndexedDB), vite-plugin-pwa, lucide-react
 
 ## Deploying
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which tests, builds and publishes `dist/` to GitHub Pages.
+The site is built on your machine and published to the `gh-pages` branch, which GitHub Pages serves:
 
-One-time setup: in the GitHub repo go to **Settings → Pages** and set **Source** to **GitHub Actions**.
+```bash
+npm run deploy
+```
+
+This runs the tests, builds into `dist/`, and force-pushes `dist/` as a single commit to `gh-pages` (via a temporary git worktree, so your checkout isn't touched). Pages picks it up within a minute or two.
+
+Repo setting (already done): **Settings → Pages → Source: Deploy from a branch → `gh-pages` / root**.
