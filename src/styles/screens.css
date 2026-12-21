@@ -86,6 +86,37 @@
   letter-spacing: -0.2px;
   white-space: nowrap;
 }
+.cat-dots {
+  display: flex;
+  gap: 2px;
+  margin-top: 1px;
+}
+.cat-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+/* inline category split in day rows */
+.cat-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.cat-split-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.cat-split-item i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
 .hint {
   margin: 8px 16px 0;
   font-size: 13px;
@@ -109,6 +140,47 @@
 .day-summary-meta {
   color: var(--label-2);
   font-size: 15px;
+}
+
+/* day breakdown */
+.day-breakdown {
+  padding: 12px 16px 6px;
+}
+.stack-bar.is-thin {
+  height: 6px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+.day-breakdown-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  box-shadow: 0 0.5px 0 var(--separator);
+}
+.day-breakdown-row:last-child {
+  box-shadow: none;
+}
+.day-breakdown-label {
+  flex: 1;
+  min-width: 0;
+}
+.day-breakdown-count {
+  color: var(--label-2);
+  font-size: 15px;
+}
+.day-breakdown-allow {
+  font-size: 13px;
+  color: var(--label-2);
+}
+.day-breakdown-amount {
+  font-weight: 600;
+  min-width: 64px;
+  text-align: right;
+}
+.is-over.day-breakdown-amount,
+.is-over.day-breakdown-allow {
+  color: var(--red);
 }
 
 /* ---------- Stats ---------- */
@@ -353,4 +425,222 @@
 }
 .page-content > .group:first-child {
   margin-top: 8px;
+}
+
+/* ---------- Category stats ---------- */
+.hero-compare {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hero-compare.is-bad {
+  color: var(--red);
+}
+.hero-compare.is-good {
+  color: var(--green);
+}
+.card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-title-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--label-2);
+}
+.card-foot {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--label-2);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--label-2);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.bar-chart-today {
+  position: absolute;
+  top: 15px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--red);
+}
+.target-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--red) 55%, transparent);
+  pointer-events: none;
+}
+.target-label {
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--red);
+  background: var(--bg-2);
+  padding: 0 4px 0 0;
+}
+
+.insights {
+  display: flex;
+  flex-direction: column;
+  margin: -4px 0 -6px;
+}
+.insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  text-align: left;
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.24px;
+  box-shadow: 0 0.5px 0 var(--separator);
+}
+.insight:last-child {
+  box-shadow: none;
+}
+.insight-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.insight.is-bad .insight-icon {
+  color: var(--red);
+}
+.insight.is-good .insight-icon {
+  color: var(--green);
+}
+.insight.is-neutral .insight-icon {
+  color: var(--blue);
+}
+
+.cat-list-row.is-button {
+  width: 100%;
+  text-align: left;
+  transition: opacity 0.15s;
+}
+.cat-list-row.is-button:active {
+  opacity: 0.6;
+}
+.cat-list-text {
+  min-width: 0;
+}
+.cat-list-status {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cat-list-status.is-good {
+  color: var(--green);
+}
+.cat-list-status.is-bad {
+  color: var(--red);
+}
+.cat-list-detail .is-up {
+  color: var(--red);
+}
+.cat-list-detail .is-down {
+  color: var(--green);
+}
+.mini-progress {
+  position: relative;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--fill-3);
+}
+.mini-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.mini-progress span.is-warn {
+  background: var(--orange);
+}
+.mini-progress span.is-over {
+  background: var(--red);
+}
+.mini-progress i {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  background: var(--label);
+  opacity: 0.45;
+}
+
+.weekday-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+.weekday-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.weekday-value {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--label-2);
+  height: 14px;
+  white-space: nowrap;
+}
+.weekday-track {
+  position: relative;
+  width: 100%;
+  max-width: 28px;
+  height: 64px;
+  border-radius: 5px;
+  background: var(--fill-4);
+  overflow: hidden;
+}
+.weekday-track span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 5px;
+}
+.weekday-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.weekday-label.is-weekend {
+  color: var(--label-3);
+}
+.sheet-title-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Cards inside sheets sit one level up (matters in dark mode). */
+.sheet .group-body,
+.sheet .hero-card,
+.sheet .stat-card,
+.sheet .card,
+.sheet .avg-label,
+.sheet .target-label {
+  background: var(--sheet-card);
 }

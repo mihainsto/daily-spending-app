@@ -57,6 +57,12 @@ export function validateBackup(data: unknown): Backup {
     if (typeof s.month !== 'string' || !/^\d{4}-\d{2}$/.test(s.month)) {
       throw new Error('The backup contains an invalid month setting.');
     }
+    if (s.categoryBudgets !== undefined) {
+      const entries = Object.entries(s.categoryBudgets ?? {});
+      if (typeof s.categoryBudgets !== 'object' || entries.some(([k, v]) => !CAT_IDS.has(k as never) || typeof v !== 'number' || v < 0)) {
+        throw new Error('The backup contains invalid category budgets.');
+      }
+    }
   }
   return b as Backup;
 }

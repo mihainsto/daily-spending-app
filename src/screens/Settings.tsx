@@ -8,7 +8,7 @@ import { setPrefs } from '../db';
 import { usePrefs, useSettings } from '../hooks/data';
 import { buildBackup, eraseAll, restoreBackup, validateBackup } from '../lib/backup';
 import { currentMonth, monthLabel, todayISO } from '../lib/dates';
-import { rateForMonth } from '../lib/fx';
+import { budgetForMonth, cleanCategoryBudgets, rateForMonth, type MonthSetting } from '../lib/fx';
 import { CURRENCIES, formatMoney } from '../lib/money';
 
 const Glyph = ({ bg, children }: { bg: string; children: React.ReactNode }) => (
@@ -19,6 +19,14 @@ const Glyph = ({ bg, children }: { bg: string; children: React.ReactNode }) => (
 
 const fmtRate = (r: number) => r.toLocaleString(undefined, { maximumFractionDigits: 4 });
 
+const budgetSummary = (s: MonthSetting) => {
+  const cur = s.budgetCurrency ?? 'THB';
+  const n = Object.keys(cleanCategoryBudgets(s.categoryBudgets)).length;
+  const cats = n ? `${n} ${n === 1 ? 'category' : 'categories'}` : '';
+  if (s.budgetMinor) return `Budget ${formatMoney(s.budgetMinor, cur)}${cats ? ` · ${cats}` : ''}`;
+  return cats ? `Budgets for ${cats}` : null;
+};
+
 export function Settings() {
   const prefs = usePrefs();
   const { list, map } = useSettings();
@@ -27,6 +35,8 @@ export function Settings() {
   const thisMonth = currentMonth();
   const current = map.get(thisMonth);
   const fallback = rateForMonth(thisMonth, map);
+  const plan = budgetForMonth(thisMonth, map);
+  const catCount = plan ? Object.keys(plan.categories).length : 0;
 
   const exportData = async () => {
     const backup = await buildBackup();
@@ -92,7 +102,17 @@ export function Settings() {
             </Glyph>
           }
           label="Budget"
-          value={current?.budgetMinor ? formatMoney(current.budgetMinor, current.budgetCurrency ?? 'THB') : 'None'}
+          detail={
+            plan
+              ? [
+                  catCount ? `${catCount} ${catCount === 1 ? 'category' : 'categories'}` : 'No category budgets',
+                  plan.exact ? null : `from ${monthLabel(plan.sourceMonth, { short: true })}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : undefined
+          }
+          value={plan ? formatMoney(plan.total, plan.currency) : 'None'}
           chevron
           onClick={() => setEditing(thisMonth)}
         />
@@ -100,7 +120,7 @@ export function Settings() {
 
       <Group
         header="All Months"
-        footer="Each month can have its own exchange rate and budget. Months without a rate use the most recent earlier one."
+        footer="Each month can have its own exchange rate and budgets. Months without their own use the most recent earlier ones."
       >
         {list
           .filter((s) => s.month !== thisMonth)
@@ -111,7 +131,7 @@ export function Settings() {
               detail={
                 [
                   s.ronToThb ? `1 RON = ${fmtRate(s.ronToThb)} ฿` : 'No rate',
-                  s.budgetMinor ? `Budget ${formatMoney(s.budgetMinor, s.budgetCurrency ?? 'THB')}` : null,
+                  budgetSummary(s),
                 ]
                   .filter(Boolean)
                   .join(' · ')

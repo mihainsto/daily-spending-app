@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rateForMonth, convert, type MonthSetting } from './fx';
-import { monthStats, type ExpenseLike } from './stats';
+import { budgetForMonth, rateForMonth, convert, type MonthSetting } from './fx';
+import { categoryInsights, change, monthStats, weekdayAverages, type ExpenseLike } from './stats';
 
 const map = (...s: MonthSetting[]) => new Map(s.map((x) => [x.month, x]));
 const e = (date: string, amount: number, currency: 'THB' | 'RON' = 'THB', category: ExpenseLike['category'] = 'food'): ExpenseLike => ({
@@ -125,5 +125,115 @@ describe('monthStats', () => {
       settings: map({ month: '2026-12', ronToThb: 8, budgetMinor: 4000 * 100, budgetCurrency: 'THB' }),
     });
     expect(over.budget?.onTrack).toBe(false); // forecast 6200 > 4000
+  });
+});
+
+describe('budgetForMonth', () => {
+  it('uses the month own budget', () => {
+    const b = budgetForMonth('2026-12', map({ month: '2026-12', budgetMinor: 1000, budgetCurrency: 'RON' }));
+    expect(b).toMatchObject({ total: 1000, currency: 'RON', exact: true, totalIsSum: false });
+  });
+  it('carries forward from the most recent earlier month, never backward', () => {
+    const s = map(
+      { month: '2026-10', budgetMinor: 100 },
+      { month: '2026-11', ronToThb: 8 },
+      { month: '2026-12', categoryBudgets: { food: 300 } },
+    );
+    expect(budgetForMonth('2026-11', s)?.sourceMonth).toBe('2026-10');
+    expect(budgetForMonth('2027-02', s)?.sourceMonth).toBe('2026-12');
+    expect(budgetForMonth('2026-09', s)).toBeNull();
+  });
+  it('totals category budgets when no total is set, ignoring zeros', () => {
+    const b = budgetForMonth('2026-12', map({ month: '2026-12', categoryBudgets: { food: 300, transport: 200, other: 0 } }));
+    expect(b).toMatchObject({ total: 500, totalIsSum: true, categories: { food: 300, transport: 200 } });
+  });
+});
+
+describe('category stats', () => {
+  const settings = map({
+    month: '2026-12',
+    ronToThb: 8,
+    budgetCurrency: 'THB',
+    categoryBudgets: { food: 3100 * 100, transport: 1000 * 100 },
+  });
+  const expenses = [
+    e('2026-12-01', 100, 'THB', 'food'),
+    e('2026-12-10', 200, 'THB', 'food'),
+    e('2026-12-10', 50, 'THB', 'transport'),
+    e('2026-12-03', 600, 'THB', 'transport'),
+    e('2026-12-04', 40, 'THB', 'groceries'),
+  ];
+  const s = monthStats({ expenses, month: '2026-12', today: '2026-12-10', display: 'THB', settings });
+
+  it('per-category average, forecast, active days and largest', () => {
+    const food = s.categories.food;
+    expect(food.amount).toBe(30000);
+    expect(food.dailyAverage).toBe(3000);
+    expect(food.forecast).toBe(3000 * 31);
+    expect(food.activeDays).toBe(2);
+    expect(food.largest).toBe(20000);
+    expect(food.todaySpent).toBe(20000);
+    expect(food.byDay[9]).toBe(20000);
+  });
+
+  it('total budget is the sum of category budgets', () => {
+    expect(s.budget?.amount).toBe(4100 * 100);
+  });
+
+  it('category budget status and today allowance', () => {
+    const food = s.categories.food.budget!;
+    expect(food.remaining).toBe(280000);
+    expect(food.onTrack).toBe(true); // forecast 930 <= 3100
+    // (3100 - 100 spent before today) / (21 days left + today)
+    expect(food.todayAllowance).toBeCloseTo(300000 / 22);
+    const transport = s.categories.transport.budget!;
+    expect(transport.onTrack).toBe(false); // 650 / 10 * 31 = 2015 > 1000
+    expect(s.categories.groceries.budget).toBeNull();
+  });
+
+  it('lists categories with spending or a budget, largest first', () => {
+    expect(s.byCategory.map((c) => c.id)).toEqual(['transport', 'food', 'groceries']);
+    const withBudgetOnly = monthStats({ expenses: [], month: '2026-12', today: '2026-12-10', display: 'THB', settings });
+    expect(withBudgetOnly.byCategory.map((c) => c.id)).toEqual(['food', 'transport']);
+  });
+
+  it('compares with the same days of the previous month', () => {
+    const withPrev = monthStats({
+      expenses,
+      month: '2026-12',
+      today: '2026-12-10',
+      display: 'THB',
+      settings,
+      previous: [e('2026-11-05', 100, 'THB', 'food'), e('2026-11-20', 900, 'THB', 'food'), e('2026-11-02', 10, 'RON', 'transport')],
+    });
+    expect(withPrev.categories.food.previous).toBe(10000); // the 20th is after "today"
+    expect(withPrev.categories.transport.previous).toBe(8000); // 10 RON at the fallback rate
+    expect(withPrev.previousSpent).toBe(18000);
+    expect(s.previousSpent).toBeNull();
+  });
+
+  it('insights put problems first', () => {
+    const fmt = (m: number) => String(Math.round(m / 100));
+    const list = categoryInsights(s, fmt);
+    expect(list[0]).toMatchObject({ tone: 'bad', category: 'transport' });
+    expect(list[0].text).toBe('Transport is on pace for 2015, 1015 over its budget.');
+    expect(list.some((i) => i.key === 'ok-food')).toBe(true);
+  });
+});
+
+describe('helpers', () => {
+  it('change', () => {
+    expect(change(150, 100)).toBe(0.5);
+    expect(change(150, 0)).toBeNull();
+    expect(change(150, null)).toBeNull();
+  });
+  it('weekdayAverages, Monday first', () => {
+    // 2026-12-01 is a Tuesday.
+    const byDay = new Array(31).fill(0);
+    byDay[0] = 100; // Tue 1
+    byDay[7] = 300; // Tue 8
+    const avg = weekdayAverages(byDay, '2026-12', 8);
+    expect(avg[1]).toBe(200);
+    expect(avg[0]).toBe(0); // Monday the 7th
   });
 });

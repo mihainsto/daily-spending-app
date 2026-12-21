@@ -1,51 +1,53 @@
+import { AlertCircle, CheckCircle2, ChevronRight, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { BarChart } from '../components/BarChart';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { CategorySheet } from '../components/CategorySheet';
 import { CurrencyToggle } from '../components/CurrencyToggle';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { Page } from '../components/Page';
 import { RateBanner } from '../components/RateBanner';
+import { budgetTone, StatCard } from '../components/StatCard';
 import { useMonthExpenses, useToday } from '../hooks/data';
 import { useMoney } from '../hooks/useMoney';
-import { CATEGORY_BY_ID } from '../lib/categories';
-import { monthEnd, monthName, monthOf, parseISODate } from '../lib/dates';
-import { monthStats } from '../lib/stats';
+import { CATEGORIES, CATEGORY_BY_ID, type CategoryId } from '../lib/categories';
+import { addMonths, monthEnd, monthName, monthOf, parseISODate } from '../lib/dates';
+import { categoryInsights, change, monthStats } from '../lib/stats';
 
-function StatCard({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'good' | 'bad' }) {
-  return (
-    <div className="stat-card">
-      <div className="stat-label">{label}</div>
-      <div className={`stat-value tnum${tone ? ` is-${tone}` : ''}`}>{value}</div>
-      {sub ? <div className="stat-sub">{sub}</div> : null}
-    </div>
-  );
-}
+const INSIGHT_ICON = { bad: AlertCircle, good: CheckCircle2, neutral: Info };
 
 export function Stats() {
   const today = useToday();
   const thisMonth = monthOf(today);
   const [month, setMonth] = useState(thisMonth);
+  const [openCat, setOpenCat] = useState<CategoryId | null>(null);
   const money = useMoney();
   const expenses = useMonthExpenses(month);
+  const previous = useMonthExpenses(addMonths(month, -1));
 
   const s = useMemo(
-    () => monthStats({ expenses: expenses ?? [], month, today, display: money.display, settings: money.settings }),
-    [expenses, month, today, money.display, money.settings],
+    () =>
+      monthStats({
+        expenses: expenses ?? [],
+        previous: previous ?? [],
+        month,
+        today,
+        display: money.display,
+        settings: money.settings,
+      }),
+    [expenses, previous, month, today, money.display, money.settings],
   );
 
   const fmt = money.fmt;
+  const insights = useMemo(() => categoryInsights(s, (m) => fmt(m)), [s, fmt]);
   const endLabel = parseISODate(monthEnd(month)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const vsAvg = s.todaySpent - s.dailyAverage;
   const highest = Math.max(0, ...s.byDay);
   const highestDay = s.byDay.indexOf(highest) + 1;
   const b = s.budget;
-
-  let budgetStatus: { text: string; tone: 'good' | 'bad' } | null = null;
-  if (b) {
-    if (b.remaining < 0) budgetStatus = { text: 'Over Budget', tone: 'bad' };
-    else if (s.phase === 'past') budgetStatus = { text: 'Within Budget', tone: 'good' };
-    else budgetStatus = b.onTrack ? { text: 'On Track', tone: 'good' } : { text: 'Over Pace', tone: 'bad' };
-  }
+  const budgetStatus = b ? budgetTone(b, s.phase === 'past') : null;
+  const overall = change(s.spent, s.previousSpent);
+  const usedCats = CATEGORIES.filter((c) => s.categories[c.id].count > 0);
 
   return (
     <Page title="Stats" accessory={<CurrencyToggle />}>
@@ -71,6 +73,7 @@ export function Stats() {
             </div>
             <div className="hero-sub tnum">
               {b.remaining >= 0 ? `${fmt(b.remaining)} left of ${fmt(b.amount)}` : `${fmt(-b.remaining)} over ${fmt(b.amount)} budget`}
+              {s.budgetSourceMonth ? ` · ${monthName(s.budgetSourceMonth)}'s budget` : ''}
             </div>
           </>
         ) : (
@@ -78,6 +81,12 @@ export function Stats() {
             {s.phase === 'current' ? `${s.daysLeft} ${s.daysLeft === 1 ? 'day' : 'days'} left in ${monthName(month)}` : `${s.daysInMonth} days`}
           </div>
         )}
+        {overall !== null && s.phase !== 'future' ? (
+          <div className={`hero-compare ${overall > 0 ? 'is-bad' : 'is-good'}`}>
+            {overall > 0 ? '▲' : '▼'} {Math.round(Math.abs(overall) * 100)}% {overall > 0 ? 'more' : 'less'} than{' '}
+            {s.phase === 'current' ? 'last month at this point' : `${monthName(addMonths(month, -1))}`}
+          </div>
+        ) : null}
       </div>
 
       {s.phase === 'future' ? null : (
@@ -115,42 +124,111 @@ export function Stats() {
         </div>
       )}
 
+      {insights.length > 0 ? (
+        <section className="card">
+          <div className="card-title">Insights</div>
+          <div className="insights">
+            {insights.map((i) => {
+              const Icon = INSIGHT_ICON[i.tone];
+              return (
+                <button
+                  key={i.key}
+                  type="button"
+                  className={`insight is-${i.tone}`}
+                  onClick={() => i.category && setOpenCat(i.category)}
+                >
+                  <Icon size={18} strokeWidth={2.2} className="insight-icon" />
+                  <span>{i.text}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {s.phase !== 'future' ? (
         <section className="card">
           <div className="card-title">Daily Spending</div>
           <BarChart
             values={s.byDay}
+            stacks={CATEGORIES.map((c) => ({ key: c.id, color: c.color, values: s.categories[c.id].byDay }))}
             todayIndex={s.phase === 'current' ? s.daysElapsed - 1 : -1}
             average={s.dailyAverage}
             averageLabel={`avg ${fmt(s.dailyAverage, { compact: true })}`}
           />
+          {usedCats.length > 1 ? (
+            <div className="legend">
+              {usedCats.map((c) => (
+                <span key={c.id}>
+                  <i style={{ background: c.color }} />
+                  {c.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
       {s.byCategory.length > 0 ? (
         <section className="card">
           <div className="card-title">Categories</div>
-          <div className="stack-bar">
-            {s.byCategory.map((c) => (
-              <span key={c.id} style={{ flexGrow: c.share, background: CATEGORY_BY_ID[c.id].color }} />
-            ))}
-          </div>
+          {s.spent > 0 ? (
+            <div className="stack-bar">
+              {s.byCategory
+                .filter((c) => c.amount > 0)
+                .map((c) => (
+                  <span key={c.id} style={{ flexGrow: c.share, background: CATEGORY_BY_ID[c.id].color }} />
+                ))}
+            </div>
+          ) : null}
           <div className="cat-list">
-            {s.byCategory.map((c) => (
-              <div key={c.id} className="cat-list-row">
-                <CategoryIcon id={c.id} size={28} />
-                <div className="cat-list-text">
-                  <span className="cat-list-label">{CATEGORY_BY_ID[c.id].label}</span>
-                  <span className="cat-list-detail">
-                    {c.count} {c.count === 1 ? 'expense' : 'expenses'}
-                  </span>
-                </div>
-                <div className="cat-list-amounts tnum">
-                  <span>{fmt(c.amount)}</span>
-                  <span className="cat-list-detail">{Math.round(c.share * 100)}%</span>
-                </div>
-              </div>
-            ))}
+            {s.byCategory.map((c) => {
+              const cb = c.budget;
+              const tone = cb ? budgetTone(cb, s.phase === 'past') : null;
+              const ch = change(c.amount, c.previous);
+              return (
+                <button key={c.id} type="button" className="cat-list-row is-button" onClick={() => setOpenCat(c.id)}>
+                  <CategoryIcon id={c.id} size={28} />
+                  <div className="cat-list-text">
+                    <span className="cat-list-label">{CATEGORY_BY_ID[c.id].label}</span>
+                    <span className="cat-list-detail">
+                      {cb
+                        ? cb.remaining >= 0
+                          ? `${fmt(cb.remaining)} left of ${fmt(cb.amount)}`
+                          : `${fmt(-cb.remaining)} over ${fmt(cb.amount)}`
+                        : `${c.count} ${c.count === 1 ? 'expense' : 'expenses'} · ${fmt(c.dailyAverage)}/day`}
+                    </span>
+                    {cb ? (
+                      <div className="mini-progress">
+                        <span
+                          className={cb.remaining < 0 ? 'is-over' : !cb.onTrack ? 'is-warn' : ''}
+                          style={{ width: `${Math.min(100, cb.usedShare * 100)}%`, background: cb.remaining < 0 || !cb.onTrack ? undefined : CATEGORY_BY_ID[c.id].color }}
+                        />
+                        {s.phase === 'current' ? <i style={{ left: `${(s.daysElapsed / s.daysInMonth) * 100}%` }} /> : null}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="cat-list-amounts tnum">
+                    <span>{fmt(c.amount)}</span>
+                    {tone && s.phase === 'current' ? (
+                      <span className={`cat-list-status is-${tone.tone}`}>{tone.text}</span>
+                    ) : (
+                      <span className="cat-list-detail">
+                        {Math.round(c.share * 100)}%
+                        {ch !== null ? (
+                          <span className={ch > 0 ? 'is-up' : 'is-down'}>
+                            {' '}
+                            {ch > 0 ? '▲' : '▼'}
+                            {Math.round(Math.abs(ch) * 100)}%
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
+                  </div>
+                  <ChevronRight className="row-chevron" size={16} strokeWidth={2.4} aria-hidden />
+                </button>
+              );
+            })}
           </div>
         </section>
       ) : s.phase !== 'future' ? (
@@ -158,6 +236,8 @@ export function Stats() {
       ) : (
         <p className="empty">{monthName(month)} hasn't started yet.</p>
       )}
+
+      <CategorySheet category={openCat} stats={s} expenses={expenses ?? []} onClose={() => setOpenCat(null)} />
     </Page>
   );
 }

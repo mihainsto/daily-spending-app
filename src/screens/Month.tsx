@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CategoryDots, CategorySplit, type CategoryTotals } from '../components/CategorySplit';
 import { CurrencyToggle } from '../components/CurrencyToggle';
 import { DaySheet } from '../components/DaySheet';
 import { Group, Row } from '../components/Group';
@@ -20,11 +21,13 @@ export function Month() {
   const rate = money.rate(month);
 
   const days = useMemo(() => {
-    const totals = new Map<string, { total: number; count: number }>();
+    const totals = new Map<string, { total: number; count: number; cats: CategoryTotals }>();
     for (const e of expenses ?? []) {
-      const t = totals.get(e.date) ?? { total: 0, count: 0 };
-      t.total += money.toDisplay(e) ?? 0;
+      const t = totals.get(e.date) ?? { total: 0, count: 0, cats: {} };
+      const v = money.toDisplay(e) ?? 0;
+      t.total += v;
       t.count++;
+      t.cats[e.category] = (t.cats[e.category] ?? 0) + v;
       totals.set(e.date, t);
     }
     return totals;
@@ -70,6 +73,7 @@ export function Month() {
             >
               <span className="calendar-num">{i + 1}</span>
               <span className="calendar-amount tnum">{d ? money.fmt(d.total, { compact: true, bare: true }) : ''}</span>
+              {d ? <CategoryDots totals={d.cats} /> : null}
             </button>
           );
         })}
@@ -91,7 +95,7 @@ export function Month() {
               <Row
                 key={date}
                 label={dayLabel(date)}
-                detail={`${d.count} ${d.count === 1 ? 'expense' : 'expenses'}`}
+                detail={<CategorySplit totals={d.cats} fmt={(m) => money.fmt(m, { compact: true })} />}
                 value={<span className="tnum">{money.fmt(d.total)}</span>}
                 chevron
                 onClick={() => setOpenDay(date)}

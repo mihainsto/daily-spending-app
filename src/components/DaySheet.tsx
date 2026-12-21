@@ -4,6 +4,8 @@ import { useExpensesBetween } from '../hooks/data';
 import { useMoney } from '../hooks/useMoney';
 import { dayLabel, parseISODate } from '../lib/dates';
 import { Composer } from './Composer';
+import { DayBreakdown } from './DayBreakdown';
+import { useDayCategories } from '../hooks/useDayCategories';
 import { ExpenseList } from './ExpenseList';
 import { RateBanner } from './RateBanner';
 import { Sheet } from './Sheet';
@@ -19,6 +21,7 @@ export function DaySheet({ date, onClose }: { date: string | null; onClose: () =
   const money = useMoney();
   const total = money.sumDisplay(expenses);
   const missing = (expenses ?? []).filter((e) => money.toDisplay(e) === null).length;
+  const byCat = useDayCategories(expenses, money);
   const short = current ? parseISODate(current).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
   return (
@@ -40,6 +43,14 @@ export function DaySheet({ date, onClose }: { date: string | null; onClose: () =
               {expenses?.length ?? 0} {expenses?.length === 1 ? 'expense' : 'expenses'}
             </span>
           </div>
+          {expenses && expenses.length > 1 ? (
+            <section className="group">
+              <div className="group-header">By Category</div>
+              <div className="group-body">
+                <DayBreakdown totals={byCat.totals} counts={byCat.counts} fmt={money.fmt} />
+              </div>
+            </section>
+          ) : null}
           <Composer
             key={current}
             date={current}
