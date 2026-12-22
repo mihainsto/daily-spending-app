@@ -1,5 +1,5 @@
 import type { CategoryId } from './categories';
-import type { Currency } from './money';
+import { FOREIGN_CURRENCIES, type Currency, type ForeignCurrency } from './money';
 
 export type CategoryBudgets = Partial<Record<CategoryId, number>>;
 
@@ -7,6 +7,8 @@ export interface MonthSetting {
   month: string; // 'YYYY-MM'
   /** 1 RON = ronToThb THB */
   ronToThb?: number;
+  /** 1 USD = usdToThb THB */
+  usdToThb?: number;
   /** Monthly total budget, in budgetCurrency minor units. */
   budgetMinor?: number;
   budgetCurrency?: Currency;
@@ -16,7 +18,14 @@ export interface MonthSetting {
 
 export type SettingsMap = Map<string, MonthSetting>;
 
+/** Where each foreign currency's THB rate is stored on a MonthSetting. */
+export const RATE_FIELD: Record<ForeignCurrency, 'ronToThb' | 'usdToThb'> = {
+  RON: 'ronToThb',
+  USD: 'usdToThb',
+};
+
 export interface RateInfo {
+  /** THB per one unit of the currency. */
   rate: number;
   /** The month the rate was actually taken from. */
   sourceMonth: string;
@@ -24,32 +33,51 @@ export interface RateInfo {
 }
 
 /**
- * The RON→THB rate for a month: that month's own rate, else the most recent
+ * A currency's THB rate for a month: that month's own rate, else the most recent
  * earlier month's, else the nearest later month's. null if no rate is set anywhere.
  */
-export function rateForMonth(month: string, settings: SettingsMap): RateInfo | null {
-  const own = settings.get(month)?.ronToThb;
+export function rateForMonth(month: string, settings: SettingsMap, currency: ForeignCurrency = 'RON'): RateInfo | null {
+  const field = RATE_FIELD[currency];
+  const own = settings.get(month)?.[field];
   if (own && own > 0) return { rate: own, sourceMonth: month, exact: true };
   const withRates = [...settings.values()]
-    .filter((s) => s.ronToThb && s.ronToThb > 0)
+    .filter((s) => (s[field] ?? 0) > 0)
     .map((s) => s.month)
     .sort();
   if (withRates.length === 0) return null;
   const earlier = withRates.filter((m) => m < month);
   const source = earlier.length ? earlier[earlier.length - 1] : withRates.find((m) => m > month)!;
-  return { rate: settings.get(source)!.ronToThb!, sourceMonth: source, exact: false };
+  return { rate: settings.get(source)![field]!, sourceMonth: source, exact: false };
 }
 
-/** Convert minor units between currencies. Returns null when a rate is needed but missing. */
-export function convert(
-  minor: number,
-  from: Currency,
-  to: Currency,
-  rate: number | null | undefined,
-): number | null {
+/** THB per unit for every currency that has a rate (THB is always 1). */
+export type Rates = Partial<Record<Currency, number>>;
+
+export function ratesForMonth(month: string, settings: SettingsMap): Rates {
+  const rates: Rates = { THB: 1 };
+  for (const c of FOREIGN_CURRENCIES) {
+    const r = rateForMonth(month, settings, c);
+    if (r) rates[c] = r.rate;
+  }
+  return rates;
+}
+
+/** Convert minor units between currencies via THB. Returns null when a needed rate is missing. */
+export function convert(minor: number, from: Currency, to: Currency, rates: Rates | null | undefined): number | null {
   if (from === to) return minor;
-  if (!rate || rate <= 0) return null;
-  return from === 'THB' ? minor / rate : minor * rate;
+  const f = from === 'THB' ? 1 : rates?.[from];
+  const t = to === 'THB' ? 1 : rates?.[to];
+  if (!f || !t || f <= 0 || t <= 0) return null;
+  return (minor * f) / t;
+}
+
+/** Currencies that can be shown: THB plus any with a rate set in some month. */
+export function usableCurrencies(settings: SettingsMap): Currency[] {
+  const out: Currency[] = ['THB'];
+  for (const c of FOREIGN_CURRENCIES) {
+    if ([...settings.values()].some((s) => (s[RATE_FIELD[c]] ?? 0) > 0)) out.push(c);
+  }
+  return out;
 }
 
 export interface BudgetPlan {

@@ -1,7 +1,7 @@
 import type { CategoryId } from './categories';
 import { CATEGORIES, CATEGORY_BY_ID } from './categories';
 import { addMonths, daysInMonth, monthOf, parseISODate } from './dates';
-import { budgetForMonth, convert, rateForMonth, type SettingsMap } from './fx';
+import { budgetForMonth, convert, ratesForMonth, type SettingsMap } from './fx';
 import type { Currency } from './money';
 
 export interface ExpenseLike {
@@ -106,7 +106,7 @@ export function monthStats(params: {
   const daysElapsed = phase === 'past' ? dim : phase === 'current' ? todayDay : 0;
   const daysLeft = phase === 'current' ? dim - todayDay : phase === 'future' ? dim : 0;
 
-  const rate = rateForMonth(month, settings)?.rate ?? null;
+  const rate = ratesForMonth(month, settings);
   const byDay = new Array<number>(dim).fill(0);
   const cats = {} as Record<CategoryId, CategoryStats>;
   for (const c of CATEGORIES) {
@@ -155,7 +155,7 @@ export function monthStats(params: {
   let previousSpent: number | null = null;
   if (previous) {
     const prevMonth = addMonths(month, -1);
-    const prevRate = rateForMonth(prevMonth, settings)?.rate ?? null;
+    const prevRate = ratesForMonth(prevMonth, settings);
     // Compare like with like: this month so far against the same days of last month.
     const lastDay = phase === 'current' ? todayDay : 31;
     previousSpent = 0;

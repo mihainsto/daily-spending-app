@@ -1,6 +1,6 @@
 # Spending
 
-A tiny, Apple-style PWA for logging daily spending in seconds. Amounts in **THB** or **RON**, a per-month exchange rate, a calendar to backfill past days, and monthly stats (spent so far, forecast, daily average, optional budget).
+A tiny, Apple-style PWA for logging daily spending in seconds. Amounts in **THB**, **RON** or **USD**, per-month exchange rates, a calendar to backfill past days, and monthly stats (spent so far, forecast, daily average, optional budget).
 
 All data stays on your phone (IndexedDB). There is no server or account.
 
@@ -15,15 +15,15 @@ All data stays on your phone (IndexedDB). There is no server or account.
 ## Using it
 
 - **Today**: type the amount on the keypad, pick a category, tap **Add Expense**. Tap an expense to edit it; swipe left to delete. **By Category** shows today's split and, for budgeted categories, how much each can still take today.
-- **THB ⇄ RON** (top right): flips every amount in the app to the other currency.
+- **Currency switch** (top right): shows every amount in another currency. It cycles through THB and the currencies that have a rate, so with only a RON rate it's a plain THB ⇄ RON flip.
 - **Calendar**: tap any past day to add, edit or delete its expenses. Coloured dots mark each day's categories, and the day list and day sheet split totals by category.
 - **Stats**: spent so far, forecast, daily average, change vs last month, insights, a daily chart stacked by category, and each category's budget pace. Tap a category for its own forecast, daily chart, weekday pattern and largest expenses.
-- **Settings**: exchange rate (`1 RON = X THB`), monthly budget and per-category budgets per month, default entry currency, export/import backup.
+- **Settings**: exchange rates (`1 RON = X THB`, `1 USD = X THB`), monthly budget and per-category budgets per month, default entry currency, export/import backup.
 
 How the numbers work:
 - Daily average = spent this month ÷ days elapsed (today included, days with no spending count as zero).
 - Forecast = daily average × days in the month.
-- A month with no rate uses the most recent earlier month's rate. Budgets carry forward the same way.
+- Everything converts through THB. A month with no rate for a currency uses that currency's most recent earlier rate. Budgets carry forward the same way.
 - With category budgets but no monthly total, the monthly budget is their sum.
 - "vs last month" compares this month so far with the same days of last month.
 - Today's allowance for a category = (its budget − spent before today) ÷ days left including today.

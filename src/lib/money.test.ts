@@ -33,5 +33,7 @@ describe('formatMoney', () => {
   it('compacts', () => expect(formatMoney(123400, 'THB', { compact: true })).toBe('฿1.2k'));
   it('small compact stays whole', () => expect(formatMoney(45050, 'THB', { compact: true })).toBe('฿451'));
   it('negative', () => expect(formatMoney(-5000, 'THB')).toBe('−฿50'));
+  it('formats USD with a leading $', () => expect(formatMoney(125050, 'USD')).toBe('$1,250.50'));
+  it('negative USD', () => expect(formatMoney(-500, 'USD')).toBe('−$5'));
   it('formats typed', () => expect(formatTyped('12345.')).toBe('12,345.'));
 });

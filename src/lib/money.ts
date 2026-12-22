@@ -1,12 +1,14 @@
-export type Currency = 'THB' | 'RON';
-export const CURRENCIES: Currency[] = ['THB', 'RON'];
+export type Currency = 'THB' | 'RON' | 'USD';
+export const CURRENCIES: Currency[] = ['THB', 'RON', 'USD'];
+/** Currencies converted through THB with a per-month rate. */
+export type ForeignCurrency = Exclude<Currency, 'THB'>;
+export const FOREIGN_CURRENCIES: ForeignCurrency[] = ['RON', 'USD'];
 
-export const CURRENCY_META: Record<Currency, { symbol: string; name: string }> = {
+export const CURRENCY_META: Record<Currency, { symbol: string; name: string; after?: boolean }> = {
   THB: { symbol: '฿', name: 'Thai Baht' },
-  RON: { symbol: 'lei', name: 'Romanian Leu' },
+  RON: { symbol: 'lei', name: 'Romanian Leu', after: true },
+  USD: { symbol: '$', name: 'US Dollar' },
 };
-
-export const otherCurrency = (c: Currency): Currency => (c === 'THB' ? 'RON' : 'THB');
 
 const MAX_INT_DIGITS = 7;
 
@@ -85,7 +87,8 @@ export function formatMoney(minor: number, currency: Currency, opts: FormatOptio
   }
   const sign = negative ? '−' : opts.signed ? '+' : '';
   if (opts.bare) return sign + body;
-  return currency === 'THB' ? `${sign}฿${body}` : `${sign}${body} lei`;
+  const { symbol, after } = CURRENCY_META[currency];
+  return after ? `${sign}${body} ${symbol}` : `${sign}${symbol}${body}`;
 }
 
 function trim1(n: number): string {

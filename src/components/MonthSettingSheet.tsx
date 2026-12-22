@@ -5,7 +5,7 @@ import { useSettings } from '../hooks/data';
 import { CATEGORIES, type CategoryId } from '../lib/categories';
 import { currentMonth, monthLabel, monthName } from '../lib/dates';
 import { budgetForMonth, type CategoryBudgets } from '../lib/fx';
-import { CURRENCIES, formatMoney, type Currency } from '../lib/money';
+import { CURRENCIES, CURRENCY_META, formatMoney, type Currency } from '../lib/money';
 import { CategoryIcon } from './CategoryIcon';
 import { Group, Row } from './Group';
 import { SegmentedControl } from './SegmentedControl';
@@ -31,6 +31,7 @@ export function MonthSettingSheet({ month, onClose }: Props) {
   const isNew = month === 'new';
   const [target, setTarget] = useState(currentMonth());
   const [rate, setRate] = useState('');
+  const [usdRate, setUsdRate] = useState('');
   const [budget, setBudget] = useState('');
   const [budgetCurrency, setBudgetCurrency] = useState<Currency>('THB');
   const [cats, setCats] = useState<CatInputs>(EMPTY_CATS);
@@ -41,6 +42,7 @@ export function MonthSettingSheet({ month, onClose }: Props) {
     const s = map.get(m);
     setTarget(m);
     setRate(s?.ronToThb ? String(s.ronToThb) : '');
+    setUsdRate(s?.usdToThb ? String(s.usdToThb) : '');
     setBudget(s?.budgetMinor ? String(s.budgetMinor / 100) : '');
     setBudgetCurrency(s?.budgetCurrency ?? 'THB');
     setCats({
@@ -54,6 +56,7 @@ export function MonthSettingSheet({ month, onClose }: Props) {
   }, [month]);
 
   const rateNum = toNumber(rate);
+  const usdNum = toNumber(usdRate);
   const budgetNum = toNumber(budget);
   const catBudgets: CategoryBudgets = {};
   for (const c of CATEGORIES) {
@@ -64,7 +67,7 @@ export function MonthSettingSheet({ month, onClose }: Props) {
   const hasCats = catSum > 0;
   const hasAnyBudget = budgetNum !== undefined || hasCats;
   const exists = !isNew && map.has(target);
-  const canSave = !!target && (rateNum !== undefined || hasAnyBudget);
+  const canSave = !!target && (rateNum !== undefined || usdNum !== undefined || hasAnyBudget);
 
   // What applies when this month has no budget of its own.
   const inherited = (() => {
@@ -81,6 +84,7 @@ export function MonthSettingSheet({ month, onClose }: Props) {
     await saveMonthSetting({
       month: target,
       ronToThb: rateNum,
+      usdToThb: usdNum,
       budgetMinor: budgetNum !== undefined ? Math.round(budgetNum * 100) : undefined,
       budgetCurrency: hasAnyBudget ? budgetCurrency : undefined,
       categoryBudgets: hasCats ? catBudgets : undefined,
@@ -119,11 +123,11 @@ export function MonthSettingSheet({ month, onClose }: Props) {
       ) : null}
 
       <Group
-        header="Exchange Rate"
+        header="Exchange Rates"
         footer={
           map.has(target) && isNew
             ? 'This month already has settings; saving will replace them.'
-            : 'How many Thai baht one Romanian leu is worth this month. Used to convert between THB and RON.'
+            : 'How many Thai baht one leu or one dollar is worth this month. Leave USD empty if you don’t use it.'
         }
       >
         <Row label="1 RON =">
@@ -135,6 +139,17 @@ export function MonthSettingSheet({ month, onClose }: Props) {
             onChange={(e) => setRate(e.target.value)}
             aria-label="Thai baht per Romanian leu"
             autoFocus={isNew}
+          />
+          <span className="field-suffix">THB</span>
+        </Row>
+        <Row label="1 USD =">
+          <input
+            className="field-input tnum"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={usdRate}
+            onChange={(e) => setUsdRate(e.target.value)}
+            aria-label="Thai baht per US dollar"
           />
           <span className="field-suffix">THB</span>
         </Row>
@@ -190,7 +205,7 @@ export function MonthSettingSheet({ month, onClose }: Props) {
               onChange={(e) => setCats((prev) => ({ ...prev, [c.id]: e.target.value }))}
               aria-label={`${c.label} budget`}
             />
-            <span className="field-suffix">{budgetCurrency === 'THB' ? '฿' : 'lei'}</span>
+            <span className="field-suffix">{CURRENCY_META[budgetCurrency].symbol}</span>
           </Row>
         ))}
       </Group>

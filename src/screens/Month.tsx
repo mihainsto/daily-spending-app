@@ -7,6 +7,8 @@ import { MonthSwitcher } from '../components/MonthSwitcher';
 import { Page } from '../components/Page';
 import { useMonthExpenses, useToday } from '../hooks/data';
 import { useMoney } from '../hooks/useMoney';
+import { rateForMonth } from '../lib/fx';
+import { FOREIGN_CURRENCIES } from '../lib/money';
 import { dateInMonth, dayLabel, daysInMonth, firstWeekdayMondayFirst, monthName, monthOf } from '../lib/dates';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -18,7 +20,14 @@ export function Month() {
   const [openDay, setOpenDay] = useState<string | null>(null);
   const money = useMoney();
   const expenses = useMonthExpenses(month);
-  const rate = money.rate(month);
+  const rateText = FOREIGN_CURRENCIES.map((c) => {
+    const r = rateForMonth(month, money.settings, c);
+    if (!r) return null;
+    const v = r.rate.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    return `1 ${c} = ${v} ฿${r.exact ? '' : ` (${monthName(r.sourceMonth)}'s rate)`}`;
+  })
+    .filter(Boolean)
+    .join(', ');
 
   const days = useMemo(() => {
     const totals = new Map<string, { total: number; count: number; cats: CategoryTotals }>();
@@ -80,11 +89,7 @@ export function Month() {
       </div>
       <p className="hint">
         Tap a day to add or edit its expenses.
-        {rate
-          ? ` Rate: 1 RON = ${rate.rate.toLocaleString(undefined, { maximumFractionDigits: 4 })} ฿${
-              rate.exact ? '' : ` (using ${monthName(rate.sourceMonth)}'s rate)`
-            }.`
-          : ' No exchange rate set yet.'}
+        {rateText ? ` Rates: ${rateText}.` : ' No exchange rate set yet.'}
       </p>
 
       {days.size > 0 ? (

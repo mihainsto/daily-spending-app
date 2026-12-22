@@ -1,14 +1,17 @@
 import { useCallback, useMemo } from 'react';
 import type { Expense } from '../db';
 import { monthOf } from '../lib/dates';
-import { convert, rateForMonth, type RateInfo, type SettingsMap } from '../lib/fx';
+import { convert, ratesForMonth, usableCurrencies, type Rates, type SettingsMap } from '../lib/fx';
 import { formatMoney, type Currency, type FormatOptions } from '../lib/money';
 import { usePrefs, useSettings } from './data';
 
 export interface Money {
   display: Currency;
   settings: SettingsMap;
-  rate: (month: string) => RateInfo | null;
+  /** THB-per-unit rates for a month. */
+  rates: (month: string) => Rates;
+  /** Currencies that can be displayed (THB plus those with a rate). */
+  usable: Currency[];
   /** An expense's amount in the display currency (minor units), or null if no rate. */
   toDisplay: (e: Pick<Expense, 'amountMinor' | 'currency' | 'date'>) => number | null;
   sumDisplay: (list: Expense[] | undefined) => number;
@@ -20,11 +23,12 @@ export function useMoney(): Money {
   const { map } = useSettings();
   const display = prefs.displayCurrency;
 
-  const rate = useCallback((month: string) => rateForMonth(month, map), [map]);
+  const rates = useCallback((month: string) => ratesForMonth(month, map), [map]);
+  const usable = useMemo(() => usableCurrencies(map), [map]);
 
   const toDisplay = useCallback<Money['toDisplay']>(
-    (e) => convert(e.amountMinor, e.currency, display, rate(monthOf(e.date))?.rate),
-    [display, rate],
+    (e) => convert(e.amountMinor, e.currency, display, rates(monthOf(e.date))),
+    [display, rates],
   );
 
   const sumDisplay = useCallback(
@@ -38,7 +42,7 @@ export function useMoney(): Money {
   );
 
   return useMemo(
-    () => ({ display, settings: map, rate, toDisplay, sumDisplay, fmt }),
-    [display, map, rate, toDisplay, sumDisplay, fmt],
+    () => ({ display, settings: map, rates, usable, toDisplay, sumDisplay, fmt }),
+    [display, map, rates, usable, toDisplay, sumDisplay, fmt],
   );
 }

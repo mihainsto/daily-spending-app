@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { budgetForMonth, rateForMonth, convert, type MonthSetting } from './fx';
+import { budgetForMonth, rateForMonth, ratesForMonth, convert, usableCurrencies, type MonthSetting } from './fx';
 import { categoryInsights, change, monthStats, weekdayAverages, type ExpenseLike } from './stats';
 
 const map = (...s: MonthSetting[]) => new Map(s.map((x) => [x.month, x]));
-const e = (date: string, amount: number, currency: 'THB' | 'RON' = 'THB', category: ExpenseLike['category'] = 'food'): ExpenseLike => ({
+const e = (date: string, amount: number, currency: ExpenseLike['currency'] = 'THB', category: ExpenseLike['category'] = 'food'): ExpenseLike => ({
   date,
   amountMinor: amount * 100,
   currency,
@@ -21,8 +21,8 @@ describe('rateForMonth', () => {
 });
 
 describe('convert', () => {
-  it('THB to RON divides', () => expect(convert(800, 'THB', 'RON', 8)).toBe(100));
-  it('RON to THB multiplies', () => expect(convert(100, 'RON', 'THB', 8)).toBe(800));
+  it('THB to RON divides', () => expect(convert(800, 'THB', 'RON', { RON: 8 })).toBe(100));
+  it('RON to THB multiplies', () => expect(convert(100, 'RON', 'THB', { RON: 8 })).toBe(800));
   it('same currency needs no rate', () => expect(convert(5, 'RON', 'RON', null)).toBe(5));
   it('null without rate', () => expect(convert(5, 'RON', 'THB', null)).toBeNull());
 });
@@ -235,5 +235,35 @@ describe('helpers', () => {
     const avg = weekdayAverages(byDay, '2026-12', 8);
     expect(avg[1]).toBe(200);
     expect(avg[0]).toBe(0); // Monday the 7th
+  });
+});
+
+describe('USD', () => {
+  it('converts across currencies via THB', () => {
+    const rates = { RON: 8, USD: 32 };
+    expect(convert(100, 'USD', 'THB', rates)).toBe(3200);
+    expect(convert(3200, 'THB', 'USD', rates)).toBe(100);
+    expect(convert(100, 'USD', 'RON', rates)).toBe(400); // 1 USD = 4 RON
+    expect(convert(100, 'USD', 'RON', { RON: 8 })).toBeNull();
+  });
+  it('each currency falls back to its own most recent rate', () => {
+    const s = map({ month: '2026-10', ronToThb: 7, usdToThb: 33 }, { month: '2026-12', ronToThb: 8 });
+    expect(ratesForMonth('2026-12', s)).toEqual({ THB: 1, RON: 8, USD: 33 });
+    expect(rateForMonth('2026-12', s, 'USD')).toEqual({ rate: 33, sourceMonth: '2026-10', exact: false });
+  });
+  it('usable currencies only include ones with a rate', () => {
+    expect(usableCurrencies(map({ month: '2026-12', ronToThb: 8 }))).toEqual(['THB', 'RON']);
+    expect(usableCurrencies(map({ month: '2026-12', ronToThb: 8 }, { month: '2026-11', usdToThb: 33 }))).toEqual(['THB', 'RON', 'USD']);
+  });
+  it('stats mix USD, RON and THB expenses', () => {
+    const s = monthStats({
+      expenses: [e('2026-12-01', 10, 'USD'), e('2026-12-01', 10, 'RON'), e('2026-12-01', 100, 'THB')],
+      month: '2026-12',
+      today: '2026-12-31',
+      display: 'USD',
+      settings: map({ month: '2026-12', ronToThb: 8, usdToThb: 32 }),
+    });
+    // 10 USD + 80 THB (2.5 USD) + 100 THB (3.125 USD)
+    expect(s.spent).toBeCloseTo(1562.5);
   });
 });

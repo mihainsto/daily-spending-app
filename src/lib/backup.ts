@@ -1,6 +1,7 @@
 import { db, type Expense, type Prefs } from '../db';
 import type { MonthSetting } from './fx';
 import { CATEGORIES } from './categories';
+import { CURRENCIES, type Currency } from './money';
 
 export const BACKUP_VERSION = 1;
 
@@ -31,7 +32,7 @@ export async function buildBackup(): Promise<Backup> {
 
 const CAT_IDS = new Set(CATEGORIES.map((c) => c.id));
 const isDate = (s: unknown) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-const isCurrency = (s: unknown) => s === 'THB' || s === 'RON';
+const isCurrency = (s: unknown) => CURRENCIES.includes(s as Currency);
 
 /** Validates a parsed backup file. Throws with a readable message when invalid. */
 export function validateBackup(data: unknown): Backup {

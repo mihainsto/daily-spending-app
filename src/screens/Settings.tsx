@@ -8,8 +8,8 @@ import { setPrefs } from '../db';
 import { usePrefs, useSettings } from '../hooks/data';
 import { buildBackup, eraseAll, restoreBackup, validateBackup } from '../lib/backup';
 import { currentMonth, monthLabel, todayISO } from '../lib/dates';
-import { budgetForMonth, cleanCategoryBudgets, rateForMonth, type MonthSetting } from '../lib/fx';
-import { CURRENCIES, formatMoney } from '../lib/money';
+import { budgetForMonth, cleanCategoryBudgets, RATE_FIELD, rateForMonth, type MonthSetting, type SettingsMap } from '../lib/fx';
+import { CURRENCIES, FOREIGN_CURRENCIES, formatMoney } from '../lib/money';
 
 const Glyph = ({ bg, children }: { bg: string; children: React.ReactNode }) => (
   <span className="cat-icon" style={{ width: 30, height: 30, borderRadius: 8, background: bg, color: '#fff' }}>
@@ -18,6 +18,21 @@ const Glyph = ({ bg, children }: { bg: string; children: React.ReactNode }) => (
 );
 
 const fmtRate = (r: number) => r.toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+/** "RON 7.7 · USD 32.5" for a month, marking rates borrowed from another month. */
+const ratesSummary = (month: string, map: SettingsMap) =>
+  FOREIGN_CURRENCIES.map((c) => {
+    const r = rateForMonth(month, map, c);
+    if (!r) return null;
+    return `${c} ${fmtRate(r.rate)}${r.exact ? '' : ` (${monthLabel(r.sourceMonth, { short: true })})`}`;
+  })
+    .filter(Boolean)
+    .join(' · ');
+
+const ownRates = (s: MonthSetting) =>
+  FOREIGN_CURRENCIES.filter((c) => s[RATE_FIELD[c]])
+    .map((c) => `1 ${c} = ${fmtRate(s[RATE_FIELD[c]]!)} ฿`)
+    .join(' · ');
 
 const budgetSummary = (s: MonthSetting) => {
   const cur = s.budgetCurrency ?? 'THB';
@@ -33,8 +48,7 @@ export function Settings() {
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const thisMonth = currentMonth();
-  const current = map.get(thisMonth);
-  const fallback = rateForMonth(thisMonth, map);
+  const rates = ratesSummary(thisMonth, map);
   const plan = budgetForMonth(thisMonth, map);
   const catCount = plan ? Object.keys(plan.categories).length : 0;
 
@@ -84,14 +98,8 @@ export function Settings() {
               <ArrowLeftRight size={17} strokeWidth={2.4} />
             </Glyph>
           }
-          label="Exchange Rate"
-          value={
-            current?.ronToThb
-              ? `1 RON = ${fmtRate(current.ronToThb)} ฿`
-              : fallback
-                ? `${fmtRate(fallback.rate)} ฿ (${monthLabel(fallback.sourceMonth, { short: true })})`
-                : 'Not Set'
-          }
+          label="Exchange Rates"
+          value={rates || 'Not Set'}
           chevron
           onClick={() => setEditing(thisMonth)}
         />
@@ -130,7 +138,7 @@ export function Settings() {
               label={monthLabel(s.month)}
               detail={
                 [
-                  s.ronToThb ? `1 RON = ${fmtRate(s.ronToThb)} ฿` : 'No rate',
+                  ownRates(s) || 'No rates',
                   budgetSummary(s),
                 ]
                   .filter(Boolean)

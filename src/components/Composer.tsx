@@ -10,10 +10,10 @@ import { haptic } from '../lib/haptics';
 import {
   applyKey,
   CURRENCIES,
+  CURRENCY_META,
   formatMoney,
   formatTyped,
   minorToInput,
-  otherCurrency,
   parseAmount,
   type Currency,
 } from '../lib/money';
@@ -79,9 +79,12 @@ export function Composer({ date, initial, submitLabel = 'Add Expense', onSubmit,
 
   const amountMinor = parseAmount(value);
   const canSubmit = amountMinor > 0;
-  const rate = money.rate(monthOf(date))?.rate;
-  const other = otherCurrency(currency);
-  const converted = amountMinor > 0 ? convert(amountMinor, currency, other, rate) : null;
+  const rates = money.rates(monthOf(date));
+  // Hint in the display currency, or else the first other currency with a rate.
+  const other: Currency | undefined =
+    money.display !== currency ? money.display : CURRENCIES.find((c) => c !== currency && rates[c]);
+  const converted = amountMinor > 0 && other ? convert(amountMinor, currency, other, rates) : null;
+  const meta = CURRENCY_META[currency];
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -117,13 +120,13 @@ export function Composer({ date, initial, submitLabel = 'Add Expense', onSubmit,
 
       <div className={`amount ${sizeClass}${value ? '' : ' is-empty'}`} aria-live="polite">
         <span key={bump} className="amount-value tnum">
-          {currency === 'THB' ? <span className="amount-symbol">฿</span> : null}
+          {meta.after ? null : <span className="amount-symbol">{meta.symbol}</span>}
           {typed}
-          {currency === 'RON' ? <span className="amount-symbol amount-symbol-after">lei</span> : null}
+          {meta.after ? <span className="amount-symbol amount-symbol-after">{meta.symbol}</span> : null}
         </span>
       </div>
       <div className="amount-hint tnum">
-        {converted !== null ? `≈ ${formatMoney(converted, other, { decimals: 2 })}` : ' '}
+        {converted !== null && other ? `≈ ${formatMoney(converted, other, { decimals: 2 })}` : ' '}
       </div>
 
       {noteOpen ? (
